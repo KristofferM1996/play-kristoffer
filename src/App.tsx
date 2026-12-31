@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState } from 'react'
+import { Component, lazy, Suspense, useRef, useState, type ReactNode } from 'react'
 import { facts } from './chess/player.ts'
 import { Game } from './Game.tsx'
 import { number } from './look.tsx'
@@ -9,6 +9,16 @@ const Quiz = lazy(() => import('./Quiz.tsx').then((m) => ({ default: m.Quiz })))
 const Openings = lazy(() => import('./Openings.tsx').then((m) => ({ default: m.Openings })))
 const Facts = lazy(() => import('./Facts.tsx').then((m) => ({ default: m.Facts })))
 const Built = lazy(() => import('./Built.tsx').then((m) => ({ default: m.Built })))
+
+/** If one part cannot be fetched, the rest of the page still works. */
+class Part extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError = () => ({ failed: true })
+  render() {
+    if (this.state.failed) return <p>This part did not load. <button onClick={() => location.reload()}>Load the page again</button></p>
+    return <Suspense>{this.props.children}</Suspense>
+  }
+}
 
 export function App() {
   const [mode, setMode] = useState<'game' | 'quiz'>('game')
@@ -39,13 +49,13 @@ export function App() {
           <div ref={top}>
             {/* The game stays in place, so it is still there after a round of guessing. */}
             <div hidden={mode !== 'game'}><Game key={game.id} start={game.start} /></div>
-            {mode === 'quiz' && <Suspense><Quiz /></Suspense>}
+            {mode === 'quiz' && <Part><Quiz /></Part>}
           </div>
-          <Suspense><Openings onPlay={playFrom} /></Suspense>
+          <Part><Openings onPlay={playFrom} /></Part>
         </div>
       </div>
       <div className="wrap">
-        <Suspense><Facts /><Built /></Suspense>
+        <Part><Facts /><Built /></Part>
       </div>
     </main>
   )

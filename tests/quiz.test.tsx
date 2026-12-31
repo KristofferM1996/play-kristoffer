@@ -30,7 +30,10 @@ test('a round counts right and wrong answers', async () => {
     const pick = i === 0 ? q.options.find((o) => o !== q.played)! : q.played
     await user.click(screen.getByText(inWords(q.fen, pick)))
     expect(screen.getByText(i === 0 ? /No, I played/ : 'Right!')).toBeDefined()
+    // The keyboard goes on to the next step, and does not start over at the top of the page.
+    expect(document.activeElement!.textContent).toBe(i === 4 ? 'See the result' : 'Next position')
     await user.click(screen.getByText(i === 4 ? 'See the result' : 'Next position'))
   }
+  expect(document.activeElement!.tagName).toBe('H2')
   expect(document.querySelector('.score')!.textContent).toBe('4 of 5')
 })

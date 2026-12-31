@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js'
 import { useMemo, useState, useSyncExternalStore } from 'react'
-import { Board, number, percent } from './look.tsx'
+import { Board, number, percent, useFocusOn } from './look.tsx'
 import type { Colour } from './outcome.ts'
 import { BAR, layOut, readTree, strength, type Line } from './tree.ts'
 import type { Start } from './useGame.ts'
@@ -28,6 +28,7 @@ export function Openings({ onPlay }: { onPlay: (start: Start) => void }) {
   const placed = useMemo(() => layOut(lines, columns, width, height), [lines, columns, width, height])
   const line = lines.find((l) => l.key === chosen) ?? lines[0]!
   const shown = hovered ?? line
+  const title = useFocusOn<HTMLHeadingElement>(chosen)
   const total = lines.filter((l) => !l.parent).reduce((sum, l) => sum + l.games, 0)
   const fen = useMemo(() => {
     const chess = new Chess()
@@ -71,7 +72,7 @@ export function Openings({ onPlay }: { onPlay: (start: Start) => void }) {
       <div className="line">
         <Board id="line" position={fen} boardOrientation={side} allowDragging={false} showAnimations={false} />
         <div>
-          <h3>{numbered(shown.sans)}</h3>
+          <h3 ref={title} tabIndex={-1}>{numbered(shown.sans)}</h3>
           <p>I have been here in {number(shown.games)} games, and scored {percent(shown.score)}. A draw counts as half a win.</p>
           {line.children.length > 0 && (
             <>

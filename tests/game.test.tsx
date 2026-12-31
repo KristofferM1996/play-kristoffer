@@ -64,3 +64,20 @@ test('while the bot thinks, it shows what it considers', async () => {
   expect(status()).toBe('I am thinking.')
   expect(screen.getByLabelText('What I considered')).toBeDefined()
 })
+
+test('a message about a wrong move goes away when the game ends', async () => {
+  const user = show()
+  await type(user, 'e4')
+  await waitFor(() => expect(status()).toContain('I played'))
+  await type(user, 'Ke3')
+  expect(screen.getByRole('alert').textContent).toContain('not a legal move')
+  await user.click(screen.getByText('Resign'))
+  expect(screen.getByRole('alert').textContent).toBe('')
+  expect(document.activeElement!.textContent).toContain('You resigned')
+})
+
+test('the pieces on the board have names', async () => {
+  show()
+  await waitFor(() => expect(screen.getByLabelText('White king on e1')).toBeDefined())
+  expect(screen.getByLabelText('Black queen on d8')).toBeDefined()
+})

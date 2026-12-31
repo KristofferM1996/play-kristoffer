@@ -1,7 +1,7 @@
 import { Chess, type PieceSymbol } from 'chess.js'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import questions from './data/quiz.json' with { type: 'json' }
-import { Board, percent } from './look.tsx'
+import { Board, percent, useFocusOn } from './look.tsx'
 
 const ROUND = 5
 const LETTERS = ['A', 'B', 'C']
@@ -28,15 +28,23 @@ export function Quiz({ random = Math.random }: { random?: () => number }) {
   const [round, setRound] = useState(() => draw(random))
   const [answers, setAnswers] = useState<string[]>([])
   const [at, setAt] = useState(0)
+  const heading = useFocusOn<HTMLHeadingElement>(at)
+  const next = useFocusOn<HTMLButtonElement>(answers.length)
+  const top = useRef<HTMLDivElement>(null)
+
+  // On a phone the board is above the answers, so a new position has to be brought back into view.
+  useEffect(() => {
+    if (top.current && top.current.getBoundingClientRect().top < 0) top.current.scrollIntoView({ block: 'start' })
+  }, [at])
 
   const you = answers.filter((a, i) => a === round[i]!.played).length
   const bot = round.slice(0, answers.length).filter((q) => q.bot === q.played).length
 
   if (at === ROUND) {
     return (
-      <div className="result">
+      <div className="result" ref={top}>
         <p className="score">{you} <span>of {ROUND}</span></p>
-        <h2 role="status">{you > bot ? 'You know me better than my bot does.' : you === bot ? 'You and my bot know me equally well.' : 'My bot knows me better than you do.'}</h2>
+        <h2 ref={heading} tabIndex={-1}>{you > bot ? 'You know me better than my bot does.' : you === bot ? 'You and my bot know me equally well.' : 'My bot knows me better than you do.'}</h2>
         <p>The bot got {bot} of these {ROUND}. Over all {questions.length} positions it gets {percent(botRight)}, and pure luck gives 33%.</p>
         <button className="main" onClick={() => { setRound(draw(random)); setAnswers([]); setAt(0) }}>Play another round</button>
       </div>
@@ -52,7 +60,7 @@ export function Quiz({ random = Math.random }: { random?: () => number }) {
     : {}
 
   return (
-    <div className="game">
+    <div className="game" ref={top}>
       <Board
         id="quiz"
         position={question.fen}
@@ -65,7 +73,7 @@ export function Quiz({ random = Math.random }: { random?: () => number }) {
       />
       <div className="side">
         <p className="quiet">Position {at + 1} of {ROUND}{answers.length > 0 && `. You ${you}, bot ${bot}`}</p>
-        <h2>What did I play?</h2>
+        <h2 ref={heading} tabIndex={-1}>What did I play?</h2>
         <p>This is from one of my real games. I have the {white ? 'white' : 'black'} pieces, at the bottom.</p>
         <div className="answers">
           {question.options.map((o, i) => (
@@ -89,7 +97,7 @@ export function Quiz({ random = Math.random }: { random?: () => number }) {
             </p>
           )}
         </div>
-        {answer && <button className="main" onClick={() => setAt(at + 1)}>{at + 1 === ROUND ? 'See the result' : 'Next position'}</button>}
+        {answer && <button ref={next} className="main" onClick={() => setAt(at + 1)}>{at + 1 === ROUND ? 'See the result' : 'Next position'}</button>}
       </div>
     </div>
   )

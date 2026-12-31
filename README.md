@@ -1,5 +1,7 @@
 # Play Kristoffer
 
+[![Test and publish](https://github.com/KristofferM1996/play-kristoffer/actions/workflows/tests.yml/badge.svg)](https://github.com/KristofferM1996/play-kristoffer/actions/workflows/tests.yml)
+
 **[Play it in your browser](https://kristofferm1996.github.io/play-kristoffer/)**
 
 A chess bot that plays like me. It learned from 5,967 of my own games on Chess.com. In the browser you can:
@@ -9,7 +11,9 @@ A chess bot that plays like me. It learned from 5,967 of my own games on Chess.c
 - **Explore my openings.** A map of all my games, move by move, coloured by how well they go. Pick a position and play on from it.
 - **See how to beat me.** My games show which opening I handle worst.
 
-![The board, and the map of my openings](docs/screenshot.png)
+![The bot shows the moves it considers as arrows](docs/screenshot.png)
+
+**Built with** TypeScript, React, Vite, Python and GitHub Actions. The chess engine and the model run in the browser, so there is no server.
 
 ```mermaid
 flowchart LR
@@ -24,7 +28,7 @@ flowchart LR
 
 ## How it chooses a move
 
-1. **If I have had the position at least three times**, it picks one of the moves I played, as often as I played it. If I played e5 in 94% of my games, so does the bot.
+1. **If I have had the position at least three times**, it picks one of the moves I played, as often as I played it. If I answered with Nc6 in 94% of those games, so does the bot.
 2. **Otherwise it guesses.** A small chess engine looks two moves ahead and scores every legal move. The model then weighs that score against my habits: where I like to put each piece, how I answer a capture, whether I notice that a piece is attacked.
 3. **Against a lone king** it looks further ahead and does not guess, so it can finish the game.
 

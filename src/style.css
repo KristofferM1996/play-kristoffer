@@ -68,13 +68,14 @@ a { color: var(--accent); }
 .heading { display: flex; flex-wrap: wrap; gap: 1rem 2rem; justify-content: space-between; align-items: end; margin-bottom: 1.5rem; }
 .heading p { margin: 0; max-width: 60ch; color: var(--quiet); }
 .heading [aria-pressed='true'] { background: var(--ink); color: var(--page); border-color: var(--ink); }
-.openings svg { display: block; width: 100%; height: auto; overflow: visible; }
-.openings g { cursor: pointer; }
-.openings rect, .openings path { fill: currentColor; }
+/* Only the map itself. The small board in the same section has drawings of its own. */
+.openings > svg { display: block; width: 100%; height: auto; overflow: visible; }
+.openings > svg g { cursor: pointer; }
+.openings > svg rect, .openings > svg path { fill: currentColor; }
 .openings .ribbon { opacity: 0.16; transition: opacity 0.15s; }
 .openings .on .ribbon { opacity: 0.5; }
-.openings .hit { fill: transparent; }
-.openings text { paint-order: stroke; stroke: #12291f; stroke-width: 3px; stroke-linejoin: round; fill: var(--ink); font-size: 14px; font-weight: 600; dominant-baseline: central; opacity: 0.75; pointer-events: none; }
+.openings > svg .hit { fill: transparent; }
+.openings > svg text { paint-order: stroke; stroke: #12291f; stroke-width: 3px; stroke-linejoin: round; fill: var(--ink); font-size: 14px; font-weight: 600; dominant-baseline: central; opacity: 0.75; pointer-events: none; }
 .openings .on text { opacity: 1; }
 .legend { display: flex; gap: 0.75rem; align-items: center; margin: 1rem 0 2rem; font-size: 0.9375rem; color: var(--quiet); }
 .legend i { width: 8rem; height: 0.6rem; border-radius: 2px; background: linear-gradient(90deg in oklab, var(--lose), var(--even), var(--win)); }
@@ -133,6 +134,16 @@ th, td { text-align: left; padding: 0.5rem 0.75rem 0.5rem 0; border-bottom: 1px 
 tbody th { font-weight: 400; }
 tbody tr:last-child, tbody tr:last-child th { font-weight: 700; }
 
+[tabindex='-1']:focus { outline: none; }
+
+@media (max-width: 40rem) {
+  .modes { grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+  .modes button { padding: 0.6rem 0.75rem; align-content: start; }
+  .modes strong { font-size: 1.0625rem; line-height: 1.35; }
+  .modes span { font-size: 0.9375rem; line-height: 1.35; }
+  header { margin-bottom: 1.25rem; }
+  header p { margin: 0.75rem 0 1rem; }
+}
 @media (min-width: 52rem) {
   .facts { grid-template-columns: 1.15fr 1fr 1fr; }
   .wrap { padding: 1.75rem 2rem 5rem; }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { myRecord } from './chess/player.ts'
-import { Board, number, percent, sanOf } from './look.tsx'
+import { Board, number, percent, sanOf, useFocusOn } from './look.tsx'
 import type { Colour } from './outcome.ts'
 import { review } from './review.ts'
 import { useGame, type Start, type Thought } from './useGame.ts'
@@ -69,6 +69,7 @@ export function Game({ start = NEW, random = Math.random, delay = 1100 }: { star
   const [problem, setProblem] = useState('')
   const listEnd = useRef<HTMLLIElement>(null)
   const thinking = !yourTurn && !result
+  const status = useFocusOn<HTMLParagraphElement>(result)
 
   useEffect(() => {
     setSelected(null)
@@ -76,7 +77,7 @@ export function Game({ start = NEW, random = Math.random, delay = 1100 }: { star
     setProblem('')
     const list = listEnd.current?.parentElement
     if (list) list.scrollTop = list.scrollHeight
-  }, [game.fen])
+  }, [game.fen, result])
 
   function move(from: string, to: string, piece?: string): boolean {
     const possible = game.movesFrom(from).filter((m) => m.to === to)
@@ -132,7 +133,7 @@ export function Game({ start = NEW, random = Math.random, delay = 1100 }: { star
       />
 
       <div className="side">
-        <p className="status" role="status">
+        <p className="status" role="status" ref={status} tabIndex={-1}>
           {result ?? (thinking ? 'I am thinking.' : last ? `I played ${last.san}. Your move.` : 'Your move.')}
           {!result && game.chess.isCheck() && ' Check!'}
         </p>
@@ -150,7 +151,7 @@ export function Game({ start = NEW, random = Math.random, delay = 1100 }: { star
         <form onSubmit={submit}>
           <label htmlFor="move">Or type a move</label>
           <div className="buttons">
-            <input id="move" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Nf3" autoComplete="off" autoCapitalize="off" spellCheck={false} aria-describedby="problem" />
+            <input id="move" value={typed} onChange={(e) => { setTyped(e.target.value); setProblem('') }} placeholder="Nf3" autoComplete="off" autoCapitalize="off" spellCheck={false} aria-describedby="problem" />
             <button disabled={!yourTurn}>Play</button>
           </div>
           <p id="problem" role="alert">{problem}</p>
