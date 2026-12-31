@@ -1,5 +1,6 @@
-:root {
-  color-scheme: light dark;
+/* The stage is always dark. It needs its own copy of the colours, because a value that is
+   inherited from the page has already been chosen for light or dark. */
+:root, .stage {
   --page: light-dark(#f0f4ee, #0b1512);
   --ink: light-dark(#10241d, #e6efe9);
   --quiet: light-dark(#48605a, #a3b8af);
@@ -16,6 +17,9 @@
   --a: #1f4fd1;
   --b: #d6430f;
   --c: #8f2a80;
+}
+:root {
+  color-scheme: light dark;
   font: 1.0625rem/1.55 'Archivo Variable', system-ui, sans-serif;
   color: var(--ink);
   background: var(--page);
