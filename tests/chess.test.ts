@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { bookKey, legalMoves, parseFen, play, squareOf, uci, type Position } from '../src/chess/board.ts'
 import { choose, thinkAbout } from '../src/chess/player.ts'
 import { evaluate, scoreMoves } from '../src/chess/search.ts'
-import { chances, groups, habits } from '../src/chess/style.ts'
+import { chances, groups, habitCount, habits } from '../src/chess/style.ts'
 import positions from './positions.json' with { type: 'json' }
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
@@ -53,6 +53,37 @@ test('the start is equal, and a queen more is good for the side that has it', ()
 test('the engine finds a mate, and does not take a protected pawn with the queen', () => {
   expect(best('6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1')).toBe('a1a8')
   expect(best('4k3/2p5/3p4/8/8/8/8/3QK3 w - - 0 1')).not.toBe('d1d6')
+})
+
+test('the engine sees that a move lets the other side give mate', () => {
+  const score = (fen: string, move: string) => scoreMoves(parseFen(fen)).find((s) => uci(s.move) === move)!.score
+  const afterF3 = bookKey(after('f2f3 e7e5'))
+  expect(score(afterF3, 'g2g4')).toBeLessThan(-50_000)
+  expect(score(afterF3, 'a2a4')).toBeGreaterThan(-500)
+  // Black threatens Qxg2. Only moves that stop it are any good.
+  const threat = '6k1/1b3pp1/7p/8/6q1/8/3Q1PPP/R5K1 w - - 0 1'
+  expect(score(threat, 'a1a7')).toBeLessThan(-50_000)
+  expect(score(threat, 'f2f3')).toBeGreaterThan(-500)
+})
+
+test('the engine sees stalemate at the end of its search', () => {
+  // Qb6 or Qc7 leaves the lone king without a move.
+  const scored = scoreMoves(parseFen('k7/8/8/2Q5/8/8/8/4K3 w - - 0 1'), 1)
+  expect(scored.find((s) => uci(s.move) === 'c5b6')!.score).toBeCloseTo(0)
+})
+
+test('without a legal move there is nothing to consider', () => {
+  expect(thinkAbout('K7/P1k5/8/8/8/8/8/8 w - - 0 1', {})).toEqual({ options: [], known: null })
+})
+
+test('a new queen does not count as a pawn that attacks something bigger', () => {
+  const p = parseFen('3r3k/P7/8/8/8/8/8/K7 w - - 0 1')
+  const scored = scoreMoves(p)
+  const row = habits(p, scored, {})[scored.findIndex((s) => uci(s.move) === 'a7a8q')]!
+  const { from, size } = groups['attacks something bigger']
+  expect(row.some((h) => h === from)).toBe(false)
+  expect(row.every((h) => h < habitCount)).toBe(true)
+  expect(size).toBe(5)
 })
 
 test('chances add up to 1 and follow the weights', () => {

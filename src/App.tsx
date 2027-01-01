@@ -1,14 +1,35 @@
-import { Component, lazy, Suspense, useRef, useState, type ReactNode } from 'react'
-import { facts } from './chess/player.ts'
+import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import facts from './data/facts.json' with { type: 'json' }
+import results from './data/results.json' with { type: 'json' }
 import { Game } from './Game.tsx'
-import { number } from './look.tsx'
+import { number, percent } from './look.tsx'
+import { inProgress, load } from './saved.ts'
 import type { Start } from './useGame.ts'
 
 // The game is ready first. The rest is fetched after it.
 const Quiz = lazy(() => import('./Quiz.tsx').then((m) => ({ default: m.Quiz })))
-const Openings = lazy(() => import('./Openings.tsx').then((m) => ({ default: m.Openings })))
-const Facts = lazy(() => import('./Facts.tsx').then((m) => ({ default: m.Facts })))
-const Built = lazy(() => import('./Built.tsx').then((m) => ({ default: m.Built })))
+const below = {
+  openings: () => import('./Openings.tsx').then((m) => ({ default: m.Openings })),
+  facts: () => import('./Facts.tsx').then((m) => ({ default: m.Facts })),
+  built: () => import('./Built.tsx').then((m) => ({ default: m.Built })),
+}
+const Openings = lazy(below.openings)
+const Facts = lazy(below.facts)
+const Built = lazy(below.built)
+
+/** A link to #built arrives before that part does, so the page has to go there itself. */
+async function followLink() {
+  const target = location.hash.slice(1)
+  if (!target) return
+  await Promise.allSettled(Object.values(below).map((part) => part()))
+  // Nothing tells us when the last part is drawn, so wait until the page has stopped growing.
+  for (let height = -1, same = 0, tries = 0; same < 3 && tries < 40; tries++) {
+    await new Promise((done) => setTimeout(done, 50))
+    same = document.body.scrollHeight === height ? same + 1 : 0
+    height = document.body.scrollHeight
+  }
+  if (scrollY === 0) document.getElementById(target)?.scrollIntoView()
+}
 
 /** If one part cannot be fetched, the rest of the page still works. */
 class Part extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -16,17 +37,20 @@ class Part extends Component<{ children: ReactNode }, { failed: boolean }> {
   static getDerivedStateFromError = () => ({ failed: true })
   render() {
     if (this.state.failed) return <p>This part did not load. <button onClick={() => location.reload()}>Load the page again</button></p>
-    return <Suspense>{this.props.children}</Suspense>
+    return <Suspense fallback={<p className="quiet" role="status">Loading…</p>}>{this.props.children}</Suspense>
   }
 }
 
 export function App() {
   const [mode, setMode] = useState<'game' | 'quiz'>('game')
-  const [game, setGame] = useState<{ id: number; start?: Start }>({ id: 0 })
+  const [game, setGame] = useState<{ id: number; start?: Start }>(() => ({ id: 0, start: load() }))
   const top = useRef<HTMLDivElement>(null)
 
+  useEffect(() => { void followLink() }, [])
+
   function playFrom(start: Start) {
-    setGame({ id: game.id + 1, start })
+    if (inProgress() && !confirm('You have a game going. Leave it and play from here?')) return
+    setGame((old) => ({ id: old.id + 1, start }))
     setMode('game')
     top.current?.scrollIntoView({ block: 'start' })
   }
@@ -39,7 +63,7 @@ export function App() {
             <h1>Play Kristoffer</h1>
             <p>
               I have played {number(facts.games)} rapid games since 2021. This bot learned from them, habits and mistakes
-              included. <a href="#built">See how it is built</a>
+              included. It guesses {percent(results.style.first)} of my moves in games it has not seen. Random moves get {percent(results.random.first)}. <a href="#built">See how it is built</a>
             </p>
             <div className="modes" role="group" aria-label="Choose what to do">
               <button aria-pressed={mode === 'game'} onClick={() => setMode('game')}><strong>Play me</strong><span>A full game of chess</span></button>
@@ -48,14 +72,15 @@ export function App() {
           </header>
           <div ref={top}>
             {/* The game stays in place, so it is still there after a round of guessing. */}
-            <div hidden={mode !== 'game'}><Game key={game.id} start={game.start} /></div>
+            <div hidden={mode !== 'game'}><Game key={game.id} start={game.start} focus={game.id > 0} /></div>
             {mode === 'quiz' && <Part><Quiz /></Part>}
           </div>
           <Part><Openings onPlay={playFrom} /></Part>
         </div>
       </div>
       <div className="wrap">
-        <Part><Facts /><Built /></Part>
+        <Part><Facts /></Part>
+        <Part><Built /></Part>
       </div>
     </main>
   )
