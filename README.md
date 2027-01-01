@@ -1,19 +1,23 @@
 # Play Kristoffer
 
-[![Test and publish](https://github.com/KristofferM1996/play-kristoffer/actions/workflows/tests.yml/badge.svg)](https://github.com/KristofferM1996/play-kristoffer/actions/workflows/tests.yml)
+[![Tests](https://github.com/KristofferM1996/play-kristoffer/actions/workflows/tests.yml/badge.svg)](https://github.com/KristofferM1996/play-kristoffer/actions/workflows/tests.yml)
 
-**[Play it in your browser](https://kristofferm1996.github.io/play-kristoffer/)**
+**A chess bot that plays like me. It learned from 5,967 of my own games on Chess.com.**
 
-A chess bot that plays like me. It learned from 5,967 of my own games on Chess.com. In the browser you can:
+## [Play it in your browser](https://kristofferm1996.github.io/play-kristoffer/)
+
+![The bot shows the moves it considers as arrows](docs/screenshot.png)
+
+On the page you can:
 
 - **Play me.** After each move the bot shows what it considered, as arrows on the board and in words: "I have been here 1,193 times, and scored 44%." After the game it tells you where you left the positions I know, and which move cost the most.
 - **Guess my move.** Five positions from my real games, three moves to choose from, and the bot guesses against you. It takes a minute, and you do not need to know chess.
 - **Explore my openings.** A map of all my games, move by move, coloured by how well they go. Pick a position and play on from it.
 - **See how to beat me.** My games show which opening I handle worst.
 
-![The bot shows the moves it considers as arrows](docs/screenshot.png)
+`TypeScript` · `React` · `Vite` · `Python` · `GitHub Actions`
 
-**Built with** TypeScript, React, Vite, Python and GitHub Actions. The chess engine and the model run in the browser, so there is no server.
+The chess engine and the model run in the browser, so there is no server.
 
 ```mermaid
 flowchart LR
