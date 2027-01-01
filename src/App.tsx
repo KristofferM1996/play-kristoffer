@@ -8,27 +8,26 @@ import type { Start } from './useGame.ts'
 
 // The game is ready first. The rest is fetched after it.
 const Quiz = lazy(() => import('./Quiz.tsx').then((m) => ({ default: m.Quiz })))
-const below = {
-  openings: () => import('./Openings.tsx').then((m) => ({ default: m.Openings })),
-  facts: () => import('./Facts.tsx').then((m) => ({ default: m.Facts })),
-  built: () => import('./Built.tsx').then((m) => ({ default: m.Built })),
-}
-const Openings = lazy(below.openings)
-const Facts = lazy(below.facts)
-const Built = lazy(below.built)
+const Openings = lazy(() => import('./Openings.tsx').then((m) => ({ default: m.Openings })))
+const Facts = lazy(() => import('./Facts.tsx').then((m) => ({ default: m.Facts })))
+const Built = lazy(() => import('./Built.tsx').then((m) => ({ default: m.Built })))
 
-/** A link to #built arrives before that part does, so the page has to go there itself. */
-async function followLink() {
-  const target = location.hash.slice(1)
-  if (!target) return
-  await Promise.allSettled(Object.values(below).map((part) => part()))
-  // Nothing tells us when the last part is drawn, so wait until the page has stopped growing.
-  for (let height = -1, same = 0, tries = 0; same < 3 && tries < 40; tries++) {
-    await new Promise((done) => setTimeout(done, 50))
-    same = document.body.scrollHeight === height ? same + 1 : 0
-    height = document.body.scrollHeight
+/** A link to #built arrives before that part does, and every part that comes in moves the others. So the page goes
+    there again each time its height changes, until you do something yourself or the parts have had time to arrive. */
+function followLink() {
+  const id = location.hash.slice(1)
+  if (!id) return
+  const observer = new ResizeObserver(() => document.getElementById(id)?.scrollIntoView())
+  const events = ['wheel', 'touchstart', 'pointerdown', 'keydown']
+  const stop = () => {
+    observer.disconnect()
+    clearTimeout(timer)
+    for (const event of events) removeEventListener(event, stop)
   }
-  if (scrollY === 0) document.getElementById(target)?.scrollIntoView()
+  const timer = setTimeout(stop, 10_000)
+  for (const event of events) addEventListener(event, stop, { passive: true })
+  observer.observe(document.body)
+  return stop
 }
 
 /** If one part cannot be fetched, the rest of the page still works. */
@@ -46,7 +45,7 @@ export function App() {
   const [game, setGame] = useState<{ id: number; start?: Start }>(() => ({ id: 0, start: load() }))
   const top = useRef<HTMLDivElement>(null)
 
-  useEffect(() => { void followLink() }, [])
+  useEffect(followLink, [])
 
   function playFrom(start: Start) {
     if (inProgress() && !confirm('You have a game going. Leave it and play from here?')) return

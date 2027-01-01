@@ -61,9 +61,30 @@ test('every first move can be reached without the map', async ({ page }) => {
   await expect(page.locator('.line h3')).toHaveText('1. Nc3')
 })
 
-test('a link to how it is built goes there', async ({ page }) => {
+// The parts of the page can arrive in any order, and each one moves the others.
+for (const slow of ['none', 'Openings', 'Facts', 'Built']) {
+  test(`a link to how it is built goes there, slow part: ${slow}`, async ({ page }) => {
+    // On a slow computer the parts are drawn long after they have arrived.
+    const chrome = await page.context().newCDPSession(page)
+    await chrome.send('Emulation.setCPUThrottlingRate', { rate: 6 })
+    await page.route(`**/${slow}-*.js`, async (route) => {
+      await new Promise((done) => setTimeout(done, 1000))
+      await route.continue()
+    })
+    await page.goto('/#built')
+    await expect(page.locator('.openings svg').first()).toBeAttached()
+    await expect(page.locator('.facts')).toBeAttached()
+    await expect(page.locator('#built h2')).toBeInViewport()
+  })
+}
+
+test('the page does not pull you back to the link when you scroll away', async ({ page }) => {
   await page.goto('/#built')
   await expect(page.locator('#built h2')).toBeInViewport()
+  await page.keyboard.press('Control+Home')
+  await expect(page.locator('h1')).toBeInViewport()
+  await page.getByRole('button', { name: 'Guess my move' }).click() // changes the height of the page
+  await expect(page.locator('h1')).toBeInViewport()
 })
 
 test('nothing is wider than the screen', async ({ page }) => {
