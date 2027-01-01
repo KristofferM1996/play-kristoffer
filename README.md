@@ -113,4 +113,4 @@ The tests count about 350,000 ways to play from four known positions, let the bo
 - It always finds a mate in one. I do not.
 - I do not know its rating, because it has not played on Chess.com.
 
-The code was written with AI coding agents.
+The code was written with AI coding agents. [MIT licence](LICENSE).
