@@ -3,6 +3,7 @@
 Only rapid games from 2021 are used. Older games and blitz are played at another level.
 """
 
+import argparse
 import io
 import json
 import sys
@@ -34,7 +35,10 @@ def usable(game: dict) -> bool:
 
 def read_game(game: dict, player: str) -> dict | None:
     """My colour, my points (1, 0.5 or 0) and every position where I moved. No names are kept."""
-    white = game["white"]["username"].lower() == player.lower()
+    names = [game[side]["username"].lower() for side in ("white", "black")]
+    if player.lower() not in names:
+        return None
+    white = names[0] == player.lower()
     parsed = chess.pgn.read_game(io.StringIO(game["pgn"]))
     if parsed is None or parsed.errors:
         return None
@@ -62,7 +66,10 @@ def read_game(game: dict, player: str) -> dict | None:
         before.append(move)
     mate = None
     if board.is_checkmate() and board.turn != white:
-        piece = board.piece_at(before[-1].to_square)
+        # Usually the piece that moved. When it opened a line for another one, or castled, it is the other.
+        checkers = board.checkers()
+        moved = before[-1].to_square
+        piece = board.piece_at(moved if moved in checkers else checkers.pop())
         mate = {
             "king": chess.square_name(board.king(board.turn)),
             "piece": chess.piece_name(piece.piece_type),
@@ -78,23 +85,31 @@ def read_game(game: dict, player: str) -> dict | None:
     }
 
 
-# The family of the opening, from the address of Chess.com's page about it.
-FAMILIES = {
-    "Giuoco-Piano": "Italian Game",
-    "Italian-Game": "Italian Game",
-    "Scotch-Game": "Scotch Game",
-    "Ruy-Lopez": "Ruy Lopez",
-    "Bishops-Opening": "Bishop's Opening",
-    "Vienna-Game": "Vienna Game",
-    "Englund-Gambit": "Englund Gambit",
-    "Indian-Game": "Indian Game",
-    "Modern-Defense": "Modern Defense",
+# The address of Chess.com's page about the opening has its name, like Scotch-Game-Scotch-Gambit-4.Nxd4.
+# The family is the part up to the first of these words.
+ENDINGS = {"Opening", "Defense", "Game", "Gambit", "Attack", "System"}
+SPELLING = {
+    "Alekhines": "Alekhine's",
+    "Birds": "Bird's",
+    "Bishops": "Bishop's",
+    "Kings": "King's",
+    "Petrovs": "Petrov's",
+    "Queens": "Queen's",
+    "t": "'t",
 }
+ALSO_CALLED = {"Giuoco Piano Game": "Italian Game", "Ruy Lopez Opening": "Ruy Lopez"}
 
 
 def opening(url: str) -> str | None:
     name = url.rsplit("/", 1)[-1]
-    return next((family for start, family in FAMILIES.items() if name.startswith(start)), None)
+    if "London-System" in name:
+        return "London System"  # it can come from several openings, but the plan is the same
+    words = name.split("-")
+    end = next((i for i, word in enumerate(words) if word in ENDINGS), None)
+    if end is None:
+        return None
+    family = " ".join(SPELLING.get(word, word) for word in words[: end + 1])
+    return ALSO_CALLED.get(family, family)
 
 
 def build_tree(games: list[dict]) -> dict:
@@ -114,23 +129,33 @@ def build_tree(games: list[dict]) -> dict:
     return tree
 
 
+def build_record(games: list[dict]) -> dict:
+    record = {}
+    for colour, white in (("white", True), ("black", False)):
+        points = [g["points"] for g in games if g["white"] == white]
+        record[colour] = {"wins": points.count(1.0), "draws": points.count(0.5), "losses": points.count(0.0)}
+    return record
+
+
 def build_facts(games: list[dict]) -> dict:
     """Things about my chess for the page. Only totals, except the moves of my fastest checkmate."""
     openings = []
-    for family in sorted(set(FAMILIES.values())):
+    for family in sorted({g["opening"] for g in games if g["opening"]}):
         for white in (True, False):
             points = [g["points"] for g in games if g["opening"] == family and g["white"] == white]
             if len(points) >= 100:
                 score = round(sum(points) / len(points), 3)
                 openings.append({"name": family, "white": white, "games": len(points), "score": score})
     mates = [g for g in games if g["mate"]]
-    fastest = min(mates, key=lambda g: len(g["moves"]))
+    fastest = min(mates, key=lambda g: len(g["moves"]), default=None)
     return {
+        "games": len(games),
+        "record": build_record(games),
         "openings": sorted(openings, key=lambda o: -o["score"]),
         "mates": len(mates),
         "mateSquares": dict(Counter(g["mate"]["king"] for g in mates).most_common()),
         "matePieces": dict(Counter(g["mate"]["piece"] for g in mates).most_common()),
-        "fastest": {"white": fastest["white"], "moves": fastest["moves"]},
+        "fastest": fastest and {"white": fastest["white"], "moves": fastest["moves"]},
     }
 
 
@@ -175,7 +200,10 @@ def main(player: str) -> None:
     raw.sort(key=lambda g: g["end_time"])
     with ProcessPoolExecutor() as pool:
         games = [g for g in pool.map(partial(read_game, player=player), raw, chunksize=100) if g]
-    train, test = games[:-TEST_GAMES], games[-TEST_GAMES:]
+    if not games:
+        sys.exit(f"No rated rapid games by {player} in raw/. Is the name right, and has fetch.py run?")
+    cut = len(games) - min(TEST_GAMES, len(games) // 5)  # with few games, a fifth is enough to test on
+    train, test = games[:cut], games[cut:]
 
     # The measurement uses a book that has not seen the test games. The website uses all games.
     old_book = build_book(train)
@@ -183,18 +211,16 @@ def main(player: str) -> None:
     save(ROOT / "raw/test.json", examples(test, old_book))
     save(ROOT / "raw/book-before-test.json", old_book)
 
-    record = {}
-    for colour, white in (("white", True), ("black", False)):
-        points = [g["points"] for g in games if g["white"] == white]
-        record[colour] = {str(p): points.count(p) for p in (1.0, 0.5, 0.0)}
     book = build_book(games)
-    save(ROOT / "src/data/book.json", {"games": len(games), "record": record, "positions": book})
+    save(ROOT / "src/data/book.json", {"positions": book})
     save(ROOT / "src/data/tree.json", build_tree(games))
     save(ROOT / "src/data/facts.json", build_facts(games))
     known = [t["key"] in old_book for g in test for t in g["turns"]]
-    print(f"{len(games)} games ({len(raw) - len(games)} unreadable), {len(book)} positions in the book")
+    print(f"{len(games)} games ({len(raw) - len(games)} left out), {len(book)} positions in the book")
     print(f"In the test games, {sum(known)} of my {len(known)} moves were in the book")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("player", help="username on Chess.com")
+    main(parser.parse_args().player)

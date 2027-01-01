@@ -16,7 +16,13 @@ test('the same position three times is a draw', () => {
 })
 
 test('the review finds the move that lost the game', () => {
-  const { known, worst } = review(['f3', 'e5', 'g4', 'Qh4#'], 'white')
-  expect(known).toBeGreaterThanOrEqual(0)
-  expect(worst).toMatchObject({ number: 2, san: 'g4', yours: true })
+  const { worst } = review(['f3', 'e5', 'g4', 'Qh4#'], 'white')
+  expect(worst).toMatchObject({ ply: 2, san: 'g4', uci: 'g2g4', yours: true, pawns: expect.any(Number) })
+})
+
+test('the review counts known positions only until the first new one', () => {
+  // The third position is new to me, and the next two are known again.
+  const moves = 'e4 e5 Bc4 Nc6 h3 Bc5 d3 d6 Nc3 f6'.split(' ')
+  expect(review(moves, 'white')).toMatchObject({ known: 2, left: true })
+  expect(review(['e4', 'e5', 'Nf3', 'Nc6'], 'white')).toMatchObject({ known: 2, left: false })
 })

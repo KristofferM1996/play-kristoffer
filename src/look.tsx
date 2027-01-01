@@ -1,15 +1,9 @@
-import { useEffect, useRef, type ComponentProps } from 'react'
-import { Chess } from 'chess.js'
+import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react'
 import { Chessboard } from 'react-chessboard'
 
 const numbers = new Intl.NumberFormat('en-GB')
 export const number = (x: number) => numbers.format(x)
 export const percent = (x: number) => `${Math.round(x * 100)}%`
-
-/** e2e4 as it is written in a score sheet. */
-export function sanOf(fen: string, uci: string): string {
-  return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san
-}
 
 type Options = NonNullable<ComponentProps<typeof Chessboard>['options']>
 
@@ -27,7 +21,10 @@ function namePieces(board: HTMLElement) {
   }
 }
 
-export function Board(options: Options) {
+const still = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
+
+/** The board. Children are shown on top of it. */
+export function Board({ children, ...options }: Options & { children?: ReactNode }) {
   const board = useRef<HTMLDivElement>(null)
   useEffect(() => {
     // The library moves the pieces a little later than React draws the page, so follow its changes.
@@ -45,10 +42,12 @@ export function Board(options: Options) {
           darkSquareNotationStyle: { color: '#ffffff' },
           lightSquareNotationStyle: { color: '#2b5a49' },
           animationDurationInMs: 180,
+          showAnimations: !still?.matches,
           allowDrawingArrows: false,
           ...options,
         }}
       />
+      {children}
     </div>
   )
 }

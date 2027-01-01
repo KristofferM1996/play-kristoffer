@@ -3,7 +3,7 @@
 import { BISHOP, inCheck, KING, KNIGHT, PAWN, play, roughMoves, type Move, type Position } from './board.ts'
 
 const VALUES = [0, 100, 320, 330, 500, 900, 0]
-const MATE = 100_000
+export const MATE = 100_000
 
 const middleOf = (square: number) => 3.5 - Math.max(Math.abs((square & 7) - 3.5), Math.abs((square >> 4) - 3.5))
 
@@ -24,7 +24,7 @@ const WORTH = Array.from({ length: 13 }, (_, i) => {
 
 export function evaluate(p: Position): number {
   const { board } = p
-  let score = 0, heavy = 0, white = 0, black = 0, whiteKing = 0, blackKing = 0
+  let score = 0, heavy = 0, officers = 0, white = 0, black = 0, whiteKing = 0, blackKing = 0
   for (let square = 0; square < 120; square++) {
     if (square & 0x88) { square += 7; continue }
     const piece = board[square]!
@@ -33,13 +33,14 @@ export function evaluate(p: Position): number {
     if (piece === -KING) { blackKing = square; continue }
     if (piece > 0) white++
     else black++
+    if (piece !== PAWN && piece !== -PAWN) officers++
     if (piece > BISHOP || piece < -BISHOP) heavy += VALUES[piece > 0 ? piece : -piece]!
     score += WORTH[piece + 6]![square]!
   }
   // The king hides while there are queens and rooks, and helps when they are gone.
   score += (middleOf(whiteKing) - middleOf(blackKing)) * (heavy > 1300 ? -15 : 10)
   // Against a lone king: push it to the edge and bring my own king closer.
-  if (heavy > 0 && (white === 0) !== (black === 0)) {
+  if ((heavy > 0 || officers > 1) && (white === 0) !== (black === 0)) {
     const target = middleOf(white ? blackKing : whiteKing)
     const apart = Math.abs((whiteKing & 7) - (blackKing & 7)) + Math.abs((whiteKing >> 4) - (blackKing >> 4))
     score += (white ? 1 : -1) * (200 - target * 40 - apart * 10)
@@ -69,8 +70,24 @@ function settle(p: Position, alpha: number, beta: number): number {
   return best
 }
 
+const canMove = (p: Position) => roughMoves(p).some((m) => !inCheck(play(p, m), p.turn))
+
+/** Stalemate almost only happens to a side with nothing but king and pawns, so only that is looked at. */
+function onlyPawns({ board, turn }: Position): boolean {
+  for (let square = 0; square < 120; square++) {
+    const piece = board[square]! * turn
+    if (piece > PAWN && piece < KING) return false
+  }
+  return true
+}
+
 function search(p: Position, depth: number, alpha: number, beta: number): number {
-  if (depth === 0) return settle(p, alpha, beta)
+  if (depth === 0) {
+    // The game may be over here, and counting pieces does not show that.
+    const check = inCheck(p)
+    if ((check || onlyPawns(p)) && !canMove(p)) return check ? -MATE : 0
+    return settle(p, alpha, beta)
+  }
   let best = -Infinity
   for (const move of captureOrder(p, roughMoves(p))) {
     const next = play(p, move)

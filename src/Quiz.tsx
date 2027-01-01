@@ -1,22 +1,67 @@
 import { Chess, type PieceSymbol } from 'chess.js'
 import { useEffect, useRef, useState } from 'react'
-import questions from './data/quiz.json' with { type: 'json' }
+import type { Group } from './chess/style.ts'
+import data from './data/quiz.json' with { type: 'json' }
 import { Board, percent, useFocusOn } from './look.tsx'
+import { parts } from './notation.ts'
 
-const ROUND = 5
+interface Question {
+  fen: string
+  last: string | null
+  played: string
+  options: string[]
+  bot: string
+  best: string // the engine's favourite, which may not be one of the options
+  why: string | null // the habit that explains my move best
+  mistake: boolean
+}
+const questions = data as Question[]
+
+const ROUND = Math.min(5, questions.length)
 const LETTERS = ['A', 'B', 'C']
 const COLOURS = ['var(--a)', 'var(--b)', 'var(--c)']
 const NAMES: Record<PieceSymbol, string> = { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' }
 const botRight = questions.filter((q) => q.bot === q.played).length / questions.length
 
 /** In words, for people who do not read chess notation. */
-export function describe(fen: string, uci: string): string {
-  const move = new Chess(`${fen} 0 1`).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
-  if (move.isKingsideCastle() || move.isQueensideCastle()) return 'Castle'
-  const text = move.captured
-    ? `${NAMES[move.piece]} takes ${NAMES[move.captured].toLowerCase()} on ${move.to}`
-    : `${NAMES[move.piece]} to ${move.to}`
-  return text + (move.promotion ? `, becomes a ${NAMES[move.promotion].toLowerCase()}` : '') + (move.san.endsWith('+') ? ', check' : '')
+export function describe(fen: string, uci: string, withFrom = false): string {
+  const move = new Chess(`${fen} 0 1`).move(parts(uci))
+  const end = move.san.endsWith('#') ? ', checkmate' : move.san.endsWith('+') ? ', check' : ''
+  if (move.isKingsideCastle()) return `Castle on the king's side${end}`
+  if (move.isQueensideCastle()) return `Castle on the queen's side${end}`
+  const piece = NAMES[move.piece] + (withFrom ? ` from ${move.from}` : '')
+  const text = move.captured ? `${piece} takes ${NAMES[move.captured].toLowerCase()} on ${move.to}` : `${piece} to ${move.to}`
+  return text + (move.promotion ? `, becomes a ${NAMES[move.promotion].toLowerCase()}` : '') + end
+}
+
+/** The answers in words. When two pieces can make the same move, it also says where each comes from. */
+export function describeAll({ fen, options }: Pick<Question, 'fen' | 'options'>): string[] {
+  const texts = options.map((o) => describe(fen, o))
+  return texts.map((text, i) => (texts.indexOf(text) === texts.lastIndexOf(text) ? text : describe(fen, options[i]!, true)))
+}
+
+/** Why I probably chose the move, from the habit that lifted it the most above the other moves. */
+export function explain({ fen, played, why }: Pick<Question, 'fen' | 'played' | 'why'>): string {
+  const move = new Chess(`${fen} 0 1`).move(parts(played))
+  const piece = NAMES[move.piece].toLowerCase()
+  const reasons: Record<Group, string> = {
+    'how much worse than the best move': 'I probably saw that it was one of the better moves.',
+    'how much worse at first sight': 'It probably looked good at first sight.',
+    'piece and where it goes': `I often put a ${piece} on that square.`,
+    'piece and where it comes from': `I often move a ${piece} away from that square.`,
+    'what takes what': move.captured ? `I like to take a ${NAMES[move.captured].toLowerCase()} with a ${piece}.` : '',
+    'takes back': 'I usually take back at once.',
+    'same piece again': 'I often move the same piece twice in a row.',
+    'distance from their last move': 'How far it is from the last move fits my habits.',
+    'answer to their last piece': `I often answer that kind of move with a ${piece}.`,
+    'goes to an attacked square': 'I do not mind moving to a square that is attacked.',
+    'leaves an attacked square': `My ${piece} was attacked, and I usually notice that.`,
+    'attacks something bigger': `I like it when a ${piece} attacks something bigger.`,
+    check: 'I like to give check.',
+    castling: 'I like to castle.',
+    promotion: 'I like to get a new piece.',
+  }
+  return (why && reasons[why as Group]) || 'It does not fit any of my usual habits.'
 }
 
 function draw(random: () => number) {
@@ -54,6 +99,7 @@ export function Quiz({ random = Math.random }: { random?: () => number }) {
   const question = round[at]!
   const answer = answers[at]
   const white = question.fen.split(' ')[1] === 'w'
+  const texts = describeAll(question)
   const letter = (move: string) => LETTERS[question.options.indexOf(move)]
   const marks = question.last
     ? Object.fromEntries([question.last.slice(0, 2), question.last.slice(2, 4)].map((s) => [s, { background: 'var(--mark)' }]))
@@ -84,17 +130,23 @@ export function Quiz({ random = Math.random }: { random?: () => number }) {
               onClick={() => setAnswers([...answers, o])}
             >
               <span className="letter" style={{ background: COLOURS[i] }}>{LETTERS[i]}</span>
-              {describe(question.fen, o)}
+              {texts[i]}
             </button>
           ))}
         </div>
-        <div role="status">
+        <div role="status" className="verdict">
           {answer && (
+            <>
             <p>
               <strong>{answer === question.played ? 'Right!' : `No, I played ${letter(question.played)}.`}</strong>
               {' '}The bot {question.bot === question.played ? 'got it right' : `guessed ${letter(question.bot)}`}.
               {question.mistake && ' It was a mistake, and I would like to forget it.'}
             </p>
+            <p>
+              {explain(question)}
+              {' '}{question.best === question.played ? 'The chess engine also liked it best.' : `The chess engine preferred: ${describe(question.fen, question.best, true).toLowerCase()}.`}
+            </p>
+            </>
           )}
         </div>
         {answer && <button ref={next} className="main" onClick={() => setAt(at + 1)}>{at + 1 === ROUND ? 'See the result' : 'Next position'}</button>}

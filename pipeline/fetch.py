@@ -1,7 +1,7 @@
 """Downloads my public games from Chess.com, one month at a time. Finished months are only read once."""
 
+import argparse
 import json
-import sys
 import time
 import urllib.error
 import urllib.request
@@ -29,19 +29,29 @@ def get(url: str, tries: int = 4) -> dict:
     raise AssertionError("unreachable")
 
 
+def finished(path: Path, month: str) -> bool:
+    """Was the file saved after the month was over? If not, games may be missing from it."""
+    if not path.exists():
+        return False
+    return datetime.fromtimestamp(path.stat().st_mtime, UTC).strftime("%Y-%m") > month
+
+
 def fetch(player: str) -> None:
     RAW.mkdir(exist_ok=True)
-    this_month = datetime.now(UTC).strftime("%Y-%m")
     for url in get(f"{API}/{player.lower()}/games/archives")["archives"]:
         month = "-".join(url.split("/")[-2:])
         path = RAW / f"{month}.json"
-        if path.exists() and month < this_month:
+        if finished(path, month):
             continue
         games = get(url)["games"]
-        # The month may have grown since it was saved, so the file is only final when the month is over.
-        path.write_text(json.dumps(games), encoding="utf-8")
+        # Written beside the old file first, so a stop halfway does not leave half a file.
+        new = path.with_suffix(".new")
+        new.write_text(json.dumps(games), encoding="utf-8")
+        new.replace(path)
         print(month, len(games))
 
 
 if __name__ == "__main__":
-    fetch(sys.argv[1])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("player", help="username on Chess.com")
+    fetch(parser.parse_args().player)

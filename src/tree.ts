@@ -16,8 +16,9 @@ export interface Placed { line: Line; x: number; y: number; height: number; ribb
 
 export function readTree(colour: Colour): Line[] {
   const found = new Map<string, Line>()
-  // Sorted by games, so a parent always comes before its children.
-  const rows = [...(data[colour] as unknown as [string, number, number][])].sort((a, b) => a[0].length - b[0].length || b[1] - a[1])
+  // Short lines first, so a parent always comes before its children. Then the most played.
+  const depth = (key: string) => key.split(' ').length
+  const rows = [...(data[colour] as unknown as [string, number, number][])].sort((a, b) => depth(a[0]) - depth(b[0]) || b[1] - a[1])
   for (const [key, games, points] of rows) {
     const moves = key.split(' ')
     const parent = found.get(moves.slice(0, -1).join(' ')) ?? null

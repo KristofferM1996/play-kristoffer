@@ -17,17 +17,17 @@ const SIZES = {
   'how much worse at first sight': 2 * 11,
   'piece and where it goes': 2 * 6 * 64,
   'piece and where it comes from': 2 * 6 * 64,
-  'what takes what': 6 * 7,
+  'what takes what': 6 * 5, // a king is never taken
   'takes back': 6,
   'same piece again': 6,
   'distance from their last move': 2 * 8,
   'answer to their last piece': 6 * 6,
-  'goes to an attacked square': 6 * 2,
+  'goes to an attacked square': 5 * 2, // the king cannot
   'leaves an attacked square': 6 * 2,
-  'attacks something bigger': 6,
+  'attacks something bigger': 5, // nothing is bigger than the king
   'check': 2,
   'castling': 2,
-  'promotion': 6,
+  'promotion': 4,
 }
 export type Group = keyof typeof SIZES
 export const groups = {} as Record<Group, { from: number; size: number }>
@@ -68,8 +68,8 @@ export function habits(p: Position, scored: ScoredMove[], recent: Recent): numbe
     add('how much worse at first sight', late * 11 + step(firstBest - first[i]!.score))
     add('piece and where it goes', (late * 6 + t) * 64 + own(to))
     add('piece and where it comes from', (late * 6 + t) * 64 + own(from))
-    if (board[to]) add('what takes what', t * 7 + Math.abs(board[to]!))
-    else if (type === PAWN && to === p.enPassant) add('what takes what', t * 7 + PAWN)
+    if (board[to]) add('what takes what', t * 5 + Math.abs(board[to]!) - 1)
+    else if (type === PAWN && to === p.enPassant) add('what takes what', t * 5 + PAWN - 1)
     if (recent.captured && to === theirs) add('takes back', t)
     if (from === mine) add('same piece again', t)
     if (theirs >= 0) {
@@ -79,12 +79,13 @@ export function habits(p: Position, scored: ScoredMove[], recent: Recent): numbe
     }
     if (attacked(next.board, to, enemy)) add('goes to an attacked square', t * 2 + (attacked(next.board, to, turn) ? 1 : 0))
     if (attacked(board, from, enemy)) add('leaves an attacked square', t * 2 + (type > PAWN && pawnGuards(from, enemy) ? 1 : 0))
+    const becomes = promotion || type
     for (const target of threats(next.board, to, turn)) {
-      if (VALUES[Math.abs(next.board[target]!)]! > VALUES[type]!) { add('attacks something bigger', t); break }
+      if (VALUES[Math.abs(next.board[target]!)]! > VALUES[becomes]!) { add('attacks something bigger', becomes - 1); break }
     }
     if (inCheck(next)) add('check', late)
     if (type === KING && Math.abs(to - from) === 2) add('castling', to > from ? 0 : 1)
-    if (promotion) add('promotion', promotion)
+    if (promotion) add('promotion', promotion - KNIGHT)
     return list
   })
 }
