@@ -17,14 +17,18 @@ const Built = lazy(() => import('./Built.tsx').then((m) => ({ default: m.Built }
 function followLink() {
   const id = location.hash.slice(1)
   if (!id) return
-  const observer = new ResizeObserver(() => document.getElementById(id)?.scrollIntoView())
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const observer = new ResizeObserver(() => {
+    // A tab in the background is not drawn, so the time starts when this is called first.
+    timer ??= setTimeout(stop, 10_000)
+    document.getElementById(id)?.scrollIntoView()
+  })
   const events = ['wheel', 'touchstart', 'pointerdown', 'keydown']
   const stop = () => {
     observer.disconnect()
     clearTimeout(timer)
     for (const event of events) removeEventListener(event, stop)
   }
-  const timer = setTimeout(stop, 10_000)
   for (const event of events) addEventListener(event, stop, { passive: true })
   observer.observe(document.body)
   return stop

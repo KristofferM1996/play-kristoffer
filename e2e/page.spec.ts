@@ -78,6 +78,19 @@ for (const slow of ['none', 'Openings', 'Facts', 'Built']) {
   })
 }
 
+test('a link opened in a background tab goes there when the tab is shown', async ({ page }) => {
+  // A tab in the background is not drawn, so nothing is observed until it is shown. Here that is after 11 seconds.
+  await page.addInitScript(() => {
+    const observe = ResizeObserver.prototype.observe
+    ResizeObserver.prototype.observe = function (target, options) {
+      if (target === document.body) setTimeout(() => observe.call(this, target, options), 11_000)
+      else observe.call(this, target, options)
+    }
+  })
+  await page.goto('/#built')
+  await expect(page.locator('#built h2')).toBeInViewport({ timeout: 15_000 })
+})
+
 test('the page does not pull you back to the link when you scroll away', async ({ page }) => {
   await page.goto('/#built')
   await expect(page.locator('#built h2')).toBeInViewport()
